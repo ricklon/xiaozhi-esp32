@@ -240,6 +240,66 @@ GPIO9  (SCL)  --> SCL
 GND           --> GND
 ```
 
+### PCA9685 Wiring for Servo-Driven Eyes
+
+The PCA9685 has two separate power inputs: `VCC` powers its I2C logic, while
+`V+` powers the servos. Common PCA9685 servo-driver breakouts do **not** include
+a 5V-to-3.3V regulator: `V+` is passed directly to the servo power pins, and it
+does not generate `VCC`. Supply `VCC` with 3.3V from the ESP32-S3 and supply
+`V+` from a separate regulated source at the voltage required by the servos.
+Do not power servos from the ESP32-S3 `3.3V` pin or from its USB supply. Size
+the servo supply for the combined stall current of the servos.
+
+| PCA9685 pin | ESP32-S3 DevKit | XIAO ESP32-S3 / Sense | Notes |
+|-------------|-----------------|------------------------|-------|
+| `VCC` | `3.3V` | `3.3V` | PCA9685 logic power |
+| `GND` | `GND` | `GND` | Must also connect to servo-supply ground |
+| `SDA` | GPIO8 | D4 / GPIO5 | I2C data; must match the firmware configuration |
+| `SCL` | GPIO9 | D5 / GPIO6 | I2C clock; must match the firmware configuration |
+| `OE` | `GND` | `GND` | Optional when the breakout already pulls OE low |
+| `V+` terminal | External supply positive | External supply positive | Usually 5-6V; use the servo manufacturer's rating |
+| Power-terminal `GND` | External supply ground | External supply ground | Common ground with the ESP32-S3 is required |
+
+```
+ESP32-S3                         PCA9685
+---------                        -------
+3.3V --------------------------> VCC
+GND  --------------------------> GND
+SDA GPIO ----------------------> SDA
+SCL GPIO ----------------------> SCL
+GND  --------------------------> OE       (if not pulled low on the module)
+
+External regulated servo supply
+-------------------------------
+Positive ----------------------> V+ power terminal
+Ground ------------------------> GND power terminal
+                                  |
+ESP32-S3 GND ---------------------+        all grounds are common
+```
+
+Connect each servo according to the PCA9685 channel labels, not merely by the
+physical position of the header pins; clone boards can use different layouts.
+
+| Servo wire (typical color) | PCA9685 channel pin |
+|----------------------------|----------------------|
+| Brown or black | `GND` |
+| Red | `V+` |
+| Orange, yellow, or white | PWM signal |
+
+The unmodified PCA9685 address is normally `0x40`, and standard analog servos
+normally use a 50Hz PWM frequency. Servo channel assignments are defined by
+the board firmware; an eye mechanism might use channels 0 and 1 for horizontal
+and vertical movement and channels 2-5 for eyelids, but this is only an example.
+
+For several micro servos, a regulated 5V supply in the 3-5A range is a common
+starting point, but size it from the actual combined stall current. If servo
+movement causes resets or twitching, use short, adequately sized power wires
+and add a 1000-2200uF bulk capacitor across `V+` and `GND` near the PCA9685.
+
+> **Firmware note:** this section documents the electrical connection only.
+> A board implementation must still initialize the I2C bus and PCA9685, set the
+> servo PWM frequency, and define the channel-to-eye mapping.
+
 ## Register Device
 
 1. Flash the firmware
